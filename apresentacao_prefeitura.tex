@@ -1,0 +1,281 @@
+% =============================================================
+% Apresentação Executiva para a Prefeitura (Público Leigo)
+% Foco: valor analítico das buscas
+% Compilar com: pdflatex apresentacao_prefeitura.tex (2x)
+% =============================================================
+\documentclass[aspectratio=169,10pt]{beamer}
+\usetheme{default}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{section in toc}[sections numbered]
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usetikzlibrary{positioning}
+\graphicspath{{figs/}}
+
+% ---------- Paleta alinhada aos gráficos ----------
+\definecolor{azulPref}{RGB}{23,87,172}
+\definecolor{azulClaro}{RGB}{235,242,252}
+\definecolor{laranjaDest}{RGB}{244,114,48}
+\definecolor{laranjaClaro}{RGB}{254,240,232}
+\definecolor{cinzaTexto}{RGB}{55,65,81}
+\definecolor{cinzaSuave}{RGB}{107,114,128}
+\definecolor{verdeOk}{RGB}{22,128,83}
+
+\setbeamercolor{structure}{fg=azulPref}
+\setbeamercolor{frametitle}{fg=azulPref}
+\setbeamercolor{normal text}{fg=cinzaTexto}
+
+% Rodapé limpo e discreto
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.78\paperwidth,ht=2.4ex,dp=1ex,leftskip=1.5em]{author in head/foot}%
+      \scriptsize\color{cinzaSuave} Acessibilidade urbana e envelhecimento · São Carlos · Fonte: Censo 2022 (IBGE)
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.22\paperwidth,ht=2.4ex,dp=1ex,rightskip=1.5em]{date in head/foot}%
+      \hfill\scriptsize\color{cinzaSuave}\insertframenumber{} / \inserttotalframenumber
+    \end{beamercolorbox}%
+  }\vskip0pt%
+}
+
+% Cartão KPI com baseline no topo (evita desalinhamento em columns[t])
+% #1 = altura mínima, #2 = número/título, #3 = subtítulo, #4 = descrição, #5 = cor
+\newcommand{\kpicard}[5][0cm]{%
+  \begin{tikzpicture}[baseline=(card.north)]
+    \node[name=card,draw=#5,fill=#5!8,rounded corners=5pt,inner sep=7pt,
+          text width=0.90\linewidth,minimum height=#1,align=left,line width=0.9pt] {
+      {\Large\bfseries\color{#5}#2}\\[2pt]
+      {\small\bfseries\color{cinzaTexto}#3}\\[2pt]
+      {\footnotesize\color{cinzaSuave}#4}
+    };
+  \end{tikzpicture}%
+}
+
+% Caixa de decisão com baseline no topo
+\newcommand{\caixadecisao}[2]{%
+  \begin{tikzpicture}[baseline=(box.north)]
+    \node[name=box,draw=azulPref!40,fill=azulClaro,rounded corners=4pt,inner sep=7pt,
+          text width=0.93\linewidth,align=left,line width=0.7pt] {
+      {\footnotesize\bfseries\color{azulPref}#1}\\[2pt]
+      {\footnotesize\color{cinzaTexto}#2}
+    };
+  \end{tikzpicture}%
+}
+
+\title{Acessibilidade urbana e envelhecimento em São Carlos}
+\subtitle{Uso de dados do Censo 2022 para priorizar ações da Prefeitura}
+\date{Dezembro de 2026}
+
+\begin{document}
+
+% ---------- 1. CAPA ----------
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[azulPref] (current page.north west) rectangle ([xshift=0.35cm]current page.south west);
+  \fill[laranjaDest] ([xshift=0.35cm]current page.north west) rectangle ([xshift=0.47cm]current page.south west);
+\end{tikzpicture}
+\vspace{1.2em}
+\begin{columns}[c]
+\column{0.03\textwidth}
+\column{0.93\textwidth}
+{\Huge\bfseries\color{azulPref} Acessibilidade urbana e\\envelhecimento em São Carlos}\\[0.9em]
+{\large\color{cinzaTexto} Como os dados do Censo 2022 ajudam a Prefeitura a decidir onde começar vistorias, obras de calçada e serviços para idosos.}\\[2em]
+{\small\color{cinzaSuave} Fonte oficial: IBGE (Censo Demográfico 2022) · Dezembro de 2026}
+\end{columns}
+\end{frame}
+
+% ---------- 2. CONTEXTO ----------
+\begin{frame}{Contexto: a cidade envelhece e os recursos são limitados}
+\begin{columns}[t]
+\column{0.32\textwidth}
+\kpicard[2.2cm]{46.206}{Idosos (60+ anos)}{18,2\% da população de São Carlos.}{azulPref}
+\column{0.32\textwidth}
+\kpicard[2.2cm]{20.844}{Com 70 anos ou mais}{45\% dos idosos, faixa de maior risco de queda e dependência.}{laranjaDest}
+\column{0.32\textwidth}
+\kpicard[2.2cm]{42.957}{Crianças (0 a 14 anos)}{Já há mais idosos do que crianças.}{verdeOk}
+\end{columns}
+
+\vspace{1.2em}
+\begin{itemize}\small
+  \item A legislação (Lei Brasileira de Inclusão e Estatuto da Pessoa Idosa) exige calçadas livres e rampas nas travessias.
+  \item Equipes e orçamento são limitados: é preciso definir \textbf{por onde começar}.
+  \item Pergunta do estudo: \textbf{quais áreas combinam muitos idosos, calçadas e rampas deficientes e baixa renda?}
+\end{itemize}
+\end{frame}
+
+% ---------- 3. DADOS ----------
+\begin{frame}{Os dados: quatro fontes oficiais, reunidas em uma base única}
+{\small Dados públicos do Censo 2022 (IBGE) organizados em um \emph{data warehouse}, por \textbf{setor censitário} (476 pequenas áreas da cidade). Isso permite cruzar as informações.}\par\vspace{0.7em}
+
+\begin{columns}[T]
+\column{0.235\textwidth}
+\kpicard[2.9cm]{1. Pessoas}{Idade e sexo}{Moradores por faixa etária em cada setor.}{azulPref}
+\column{0.235\textwidth}
+\kpicard[2.9cm]{2. Renda}{Rendimento do responsável}{Média por setor (459 setores com dado divulgado).}{laranjaDest}
+\column{0.235\textwidth}
+\kpicard[2.9cm]{3. Entorno}{Condição da rua}{Calçada, obstáculos, rampa, pavimentação e iluminação (420 setores).}{verdeOk}
+\column{0.235\textwidth}
+\kpicard[2.9cm]{4. Domicílios}{Ocupação e mapa}{Casas ocupadas, vagas e o mapa de cada setor.}{azulPref}
+\end{columns}
+
+\vspace{0.9em}
+\caixadecisao{Valor para a Prefeitura}{
+  Sem custo de coleta, com fonte oficial para justificar prioridades e pedidos de verba. O IBGE não divulga bairros para São Carlos; os resultados são apresentados pelos \textbf{5 distritos}.
+}
+\end{frame}
+
+% ---------- 4. BUSCA 1 ----------
+\begin{frame}{Busca 1: Onde estão os idosos de baixa renda?}
+\begin{columns}[c]
+\column{0.43\textwidth}
+{\small\textbf{Uso:} definir onde reforçar CRAS, Centro-Dia e busca ativa.}\\[0.6em]
+\kpicard[2.15cm]{9.509 idosos}{1 em cada 5 idosos da cidade}{Vivem em setores com renda média do responsável de até 2 salários mínimos (R\$ 2.424 em 2022).}{laranjaDest}
+\vspace{0.5em}
+\begin{itemize}\small
+  \item \textbf{Maior número:} Bela Vista (5.028; 53\%) e Sede (3.207; 34\%).
+  \item \textbf{Maior peso local:} em Santa Eudóxia são 429 idosos, 88\% dos idosos do distrito.
+\end{itemize}
+
+\column{0.55\textwidth}
+\centering
+\includegraphics[width=\linewidth]{q1.png}
+\end{columns}
+\end{frame}
+
+% ---------- 5. BUSCA 2 ----------
+\begin{frame}{Busca 2: Quantos têm 70 anos ou mais?}
+\begin{columns}[c]
+\column{0.43\textwidth}
+{\small\textbf{Uso:} dimensionar visita domiciliar e Centro-Dia para os idosos mais frágeis.}\\[0.6em]
+\kpicard[2.15cm]{3.749 idosos (70+)}{Em áreas de baixa renda}{39\% dos idosos de baixa renda da cidade.}{laranjaDest}
+\vspace{0.5em}
+\begin{itemize}\small
+  \item \textbf{Bela Vista:} 1.896
+  \item \textbf{Sede:} 1.339
+  \item \textbf{Vila Nery:} 259 · \textbf{Santa Eudóxia:} 175 · \textbf{Água Vermelha:} 80
+\end{itemize}
+
+\column{0.55\textwidth}
+\centering
+\includegraphics[width=\linewidth]{q2.png}
+\end{columns}
+\end{frame}
+
+% ---------- 6. BUSCA 3 ----------
+\begin{frame}{Busca 3: Como é a rua onde vivem os idosos de baixa renda?}
+\centering
+\includegraphics[width=0.75\linewidth,height=0.46\textheight,keepaspectratio]{q3.png}
+
+\vspace{0.4em}
+\begin{columns}[t]
+\column{0.48\textwidth}
+\begin{itemize}\small
+  \item \textbf{Sede:} na baixa renda, 22\% têm calçada livre (contra 48\%) e 16\% têm rampa (contra 35\%).
+  \item \textbf{Santa Eudóxia:} apenas 13\% têm rampa.
+\end{itemize}
+\column{0.48\textwidth}
+\caixadecisao{Uso}{Define a pauta da vistoria por distrito. Onde a renda é baixa, a solução depende de \textbf{obra pública}, não apenas de notificar o morador.}
+\end{columns}
+\end{frame}
+
+% ---------- 7. BUSCA 4 ----------
+\begin{frame}{Busca 4: Quantos idosos entram conforme o corte de renda?}
+\begin{columns}[c]
+\column{0.43\textwidth}
+{\small\textbf{Uso:} estimar o alcance de um programa antes de criá-lo (tarifa social, auxílio-cuidador, isenção).}\\[0.7em]
+\begin{itemize}\small
+  \item \textbf{Até 1,5 salário mínimo:} 1.327 idosos, 86\% em Bela Vista.
+  \item \textbf{De 2 a 3 salários mínimos:} 20.131 idosos, 44\% dos idosos da cidade.
+\end{itemize}
+\vspace{0.6em}
+\caixadecisao{Resultado}{Uma pequena mudança no corte de renda altera muito o número de beneficiários. A simulação por distrito mostra esse impacto antes da decisão.}
+
+\column{0.55\textwidth}
+\centering
+\includegraphics[width=\linewidth]{q4.png}
+\end{columns}
+\end{frame}
+
+% ---------- 8. BUSCA 5 ----------
+\begin{frame}{Busca 5: Renda baixa e envelhecimento nem sempre coincidem}
+\centering
+\includegraphics[width=0.80\linewidth,height=0.46\textheight,keepaspectratio]{q5.png}
+
+\vspace{0.4em}
+\begin{columns}[t]
+\column{0.48\textwidth}
+\caixadecisao{Resultado}{Nos setores mais pobres (até 1,5 SM), apenas \textbf{9,2\%} dos moradores têm 60+ anos, contra \textbf{19\% a 21\%} nos setores acima de 2 SM.}
+\column{0.48\textwidth}
+\caixadecisao{Valor do cruzamento}{Usar só a renda levaria serviços para idosos a áreas mais jovens. A prioridade está onde \textbf{baixa renda e muitos idosos coincidem}.}
+\end{columns}
+\end{frame}
+
+% ---------- 9. BUSCA 6 ----------
+\begin{frame}{Busca 6: Lista de 24 setores prioritários}
+\begin{columns}[c]
+\column{0.47\textwidth}
+\kpicard[2.2cm]{24 setores}{2.871 idosos de baixa renda (30\%)}{Representam 6,8\% dos setores analisados. Sede 11 · Bela Vista 7 · Vila Nery 2 · Santa Eudóxia 2 · Água Vermelha 2.}{laranjaDest}
+\vspace{0.5em}
+
+{\small\textbf{Critério:} proporção de idosos acima da mediana da cidade, cobertura de rampa abaixo da mediana e renda entre os 40\% menores.}
+\vspace{0.3em}
+\begin{itemize}\small
+  \item Em \textbf{18 dos 24} setores, menos de 20\% dos moradores têm rampa.
+  \item Setores vizinhos permitem \textbf{roteiros conjuntos} de vistoria e atendimento.
+\end{itemize}
+
+\column{0.51\textwidth}
+\centering
+\includegraphics[height=0.80\textheight]{q6_mapa.png}
+\end{columns}
+\end{frame}
+
+% ---------- 10. USO ----------
+\begin{frame}{Como usar os resultados}
+\begin{columns}[T]
+\column{0.52\textwidth}
+\begin{enumerate}\small
+  \item \textbf{Priorizar territórios (IBGE):} setores com idosos 70+ e baixa renda.
+  \item \textbf{Identificar famílias (CadÚnico e UBS):} confirmar quem tem maior dependência e risco de isolamento.
+  \item \textbf{Agir de forma integrada:} cuidado domiciliar junto com obras de calçada e rampa.
+  \item \textbf{Acompanhar resultados:} quedas, internações evitáveis e atendimentos.
+\end{enumerate}
+
+\column{0.44\textwidth}
+\caixadecisao{Ponto de partida em São Carlos}{As \textbf{24 setores} da Busca 6 e os \textbf{3.749 idosos 70+} de baixa renda definem onde iniciar.}
+\vspace{0.6em}
+
+{\footnotesize\color{cinzaSuave} Referência: programa Maior Cuidado (Belo Horizonte), que atende idosos dependentes em casa, a partir de áreas de maior vulnerabilidade.}
+\end{columns}
+\end{frame}
+
+% ---------- 11. PAINEL E LIMITES ----------
+\begin{frame}{Painel interativo e limites do estudo}
+\begin{columns}[t]
+\column{0.48\textwidth}
+\textbf{\color{azulPref}Painel interativo}\\[6pt]
+\begin{itemize}\small
+  \item O gestor escolhe o \textbf{distrito} e ajusta o corte de renda (\textbf{1 a 3 salários mínimos}).
+  \item Números e mapa são recalculados na hora, para apoiar reuniões de planejamento e orçamento.
+\end{itemize}
+
+\column{0.48\textwidth}
+\textbf{\color{laranjaDest}Limites}\\[6pt]
+\begin{itemize}\small
+  \item \textbf{Privacidade:} dados agregados por setor; ninguém é identificado.
+  \item \textbf{Retrato de 2022:} indica \emph{onde} começar; a vistoria em campo confirma a situação atual.
+  \item \textbf{Associações, não causas:} os resultados mostram coincidências no território.
+  \item \textbf{Renda:} média do responsável pelo domicílio, não por pessoa.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\end{document}

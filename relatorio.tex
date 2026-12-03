@@ -1,0 +1,523 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{babel}
+\babelprovide[main,import]{portuguese}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{float}
+\usetikzlibrary{positioning}
+
+\geometry{margin=2.2cm}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=black,
+    urlcolor=blue!60!black
+}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0.8cm}
+\setlength{\emergencystretch}{3em}
+
+\newcolumntype{P}[1]{
+    >{\raggedright\arraybackslash}p{#1}
+}
+\newcommand{\atributo}[1]{\textsf{\detokenize{#1}}}
+\newcommand{\campo}[1]{\texttt{\detokenize{#1}}}
+
+% Notação dos slides: nomes externos, caixas retangulares,
+% fatos verdes, medidas azuis e chaves identificadas.
+\definecolor{verdeFato}{RGB}{102,255,204}
+\tikzset{
+ tabela/.style={draw,rectangle,fill=white,align=center,
+ font=\small,inner sep=7pt,text width=3.35cm},
+ tabelaFato/.style={tabela,fill=verdeFato,text width=4.15cm},
+ tituloTabela/.style={font=\small,color=blue,inner sep=2pt}
+}
+\newcommand{\tabeladiagrama}[6]{%
+ \node[#5] (#1) at (#2) {#6};%
+ \node[tituloTabela,above=2pt of #1] {#3};%
+}
+
+
+\usepackage{caption}
+\usepackage{float}
+\usepackage{etoolbox}
+\captionsetup{font=small,labelfont=bf,skip=3pt}
+\setlength{\abovecaptionskip}{3pt}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+\usetikzlibrary{arrows.meta,fit,shapes.geometric}
+
+% Marcador de informação que só o grupo conhece (remover antes da entrega)
+\newcommand{\pendente}[1]{\textcolor{red}{\textbf{[PREENCHER: #1]}}}
+
+% Figura de consulta: usa figs/consultaN.png se existir; senão mostra caixa
+\newcommand{\figconsulta}[3]{%
+ \begin{figure}[H]\centering
+ \IfFileExists{figs/#1.png}{\includegraphics[width=#3\linewidth]{figs/#1.png}}%
+ {\fbox{\parbox{0.9\linewidth}{\centering\vspace{1.2cm}\textcolor{red}{Inserir figs/#1.png}\vspace{1.2cm}}}}
+ \caption{#2}\label{fig:#1}
+ \end{figure}}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+Universidade de São Paulo\\
+Instituto de Ciências Matemáticas e de Computação
+
+\vspace{1cm}
+SCC0245 -- Processamento Analítico de Dados\\
+Docente: Profa. Cristina Dutra de Aguiar
+
+\vspace{1.5cm}
+{\LARGE\bfseries Envelhecimento e baixa renda em São Carlos\par}
+\vspace{0.5cm}
+{\large Relatório do Trabalho Prático 2\par}
+\vspace{1cm}
+
+\begin{tabular}{lr}
+Integrante & Número USP\\
+Vinicius Souza Freitas & 15491959\\
+Artur Kenzo Obara Kawazoe & 15652663\\
+Daniel Jorge Manzano & 15446861\\
+Fernando Valentim Torres & 15452340\\
+\end{tabular}
+
+\vfill
+São Carlos -- SP
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =========================================================
+\section{Motivação}
+% =========================================================
+
+O Estatuto da Pessoa Idosa (Lei 10.741/2003) e a Lei Orgânica da Assistência Social
+(Lei 8.742/1993) atribuem ao município a assistência e o cuidado da pessoa idosa, e a Lei
+Brasileira de Inclusão (Lei 13.146/2015) exige rotas acessíveis. O idoso de baixa renda tem
+menos meios de compensar por conta própria (cuidador pago, transporte, reforma da calçada) e
+depende mais de CRAS, UBS e centro-dia. Com equipes e orçamento limitados, a Prefeitura de São
+Carlos precisa decidir por onde começar. O projeto constrói um data warehouse com dados do
+Censo Demográfico 2022 (IBGE) que combina três informações por setor censitário:
+envelhecimento (população com 60 anos ou mais e, entre ela, 70 ou mais), renda (rendimento
+médio do responsável) e condição do entorno dos domicílios (calçada sem obstáculo e rampa).
+Um setor é de \emph{baixa renda} quando esse rendimento é de até 2 salários mínimos de 2022
+(SM = R\$~1.212, ou seja, R\$~2.424). A questão central é:
+\emph{quais setores combinam concentração de idosos e baixa renda, e como está a calçada neles?}
+
+Os resultados são associações territoriais: não identificam pessoas, trajetos
+nem efeitos causais. A renda é a do responsável, em média do setor, e não a renda per capita. O IBGE não publica bairros para São Carlos; a hierarquia
+territorial usa os cinco distritos. Setores sem informação de entorno ou com
+dados suprimidos (\texttt{X}) são tratados como ausência, nunca como zero.
+
+% =========================================================
+\section{Esquemas estrela}
+% =========================================================
+
+O projeto lógico contém quatro esquemas estrela, cujos desenhos estão no
+Apêndice (Figuras~\ref{fig:estrela-pop} a~\ref{fig:estrela-renda}):
+\campo{F_Populacao} (grão: setor, Censo, faixa etária e sexo),
+\campo{F_Entorno} (setor, Censo e indicador urbanístico),
+\campo{F_Domicilios} (setor, Censo e categoria domiciliar) e
+\campo{F_Renda} (setor e Censo). Todas as dimensões usam chaves artificiais
+inteiras, preservando os códigos oficiais como chaves naturais.
+
+\subsection{Mudanças realizadas}
+
+As mudanças abaixo foram feitas em relação ao projeto lógico entregue no TP1.
+
+\begin{longtable}{P{2.5cm}P{6.1cm}P{6.5cm}}
+\toprule
+Esquema & Mudança & Justificativa\\
+\midrule\endhead
+\campo{D_Territorio} (todas as estrelas) &
+Inclusão de \campo{area_km2}, \campo{nm_fcu}, \campo{cd_distrito} e \campo{nm_distrito}. A hierarquia passou de Setor $\preceq$ Município $\preceq$ UF para Setor $\preceq$ Distrito $\preceq$ Município $\preceq$ UF. &
+O IBGE não publica bairros para São Carlos (\campo{NM_BAIRRO} é vazio). O distrito é o nível intermediário disponível e viabiliza roll-up e drill-down entre setor, distrito e município (Consultas 1 a 4).\\
+\campo{F_Entorno} &
+Nova medida \campo{qtd_nao_declarado}; \campo{qtd_universo} passou a ser SIM + NÃO; variáveis V05206 a V05229 mapeadas explicitamente. &
+Moradores sem resposta ficam fora do universo, para não distorcer os percentuais, mas são preservados para auditoria.\\
+\campo{F_Renda} (nova estrela) &
+Novo processo com a fonte Rendimento do Responsável: \campo{qtd_responsaveis}, \campo{qtd_moradores}, \campo{rend_medio}, \campo{rend_mediano} e \campo{dado_suprimido}, no grão setor--Censo. O rendimento médio é agregado por média ponderada (aproximação) e o mediano não é agregado. &
+O TP1 cruzava apenas idosos e entorno. A renda é o critério central do objetivo (localizar idosos de baixa renda), define o corte de 2 SM usado nas seis consultas e tem o mesmo grão usado na integração. Valores \texttt{X} viram nulo, e não zero.\\
+\bottomrule
+\end{longtable}
+ 
+\subsection{Mudanças não realizadas}
+ 
+\begin{longtable}{P{2.5cm}P{6.1cm}P{6.5cm}}
+\toprule
+Esquema & Mudança considerada, mas não feita & Justificativa\\
+\midrule\endhead
+\campo{D_Territorio} &
+Nível Bairro na hierarquia; geometria como atributo da dimensão. &
+Não há bairros na fonte. A geometria permanece como camada auxiliar ligada ao setor, usada apenas nos mapas, para não inflar a dimensão.\\
+\campo{F_Populacao} e \campo{F_Domicilios} &
+Fato único com cruzamento de faixa etária por categoria domiciliar; carga de totais e margens junto das células detalhadas. &
+A fonte não fornece essa interseção e os grãos são distintos. Misturar totais e células causaria dupla contagem.\\
+\campo{F_Renda} &
+Agregar a renda mediana entre setores; abrir a renda por faixa etária. &
+A mediana não é agregável, e o IBGE publica apenas o total do setor, sem abertura por idade.\\
+\bottomrule
+\end{longtable}
+ 
+A devolutiva do TP1 tratou de fontes, motivação e consultas e não apontou mudanças nos esquemas.
+\campo{F_Domicilios} foi mantida como contexto de ocupação residencial (por exemplo, a participação de
+domicílios vagos, que não são tratados como demanda atual de circulação).
+
+% =========================================================
+\section{Constelação de fatos}
+% =========================================================
+
+A constelação (Figura~\ref{fig:constelacao}, no Apêndice) reúne as quatro estrelas
+por meio das dimensões conformadas \campo{D_Territorio} e \campo{D_Censo}; as
+demais dimensões (Faixa Etária, Sexo, Indicador e Categoria Domiciliar) são
+específicas de cada processo. Nas consultas entre fatos, cada fato é agregado
+separadamente ao grão setor--edição e só depois combinado (drill-across),
+pois a junção direta de fatos detalhados multiplicaria faixas, indicadores e
+categorias, inflando as medidas.
+
+\textbf{Mudança realizada:} a constelação passou de três para quatro estrelas, com a
+inclusão de \campo{F_Renda}, ligada a Território e Censo. O diagrama foi refeito com as
+ligações das quatro estrelas às duas dimensões conformadas. \emph{Justificativa:} a renda
+tem o grão setor--edição, comum às demais, o que a torna diretamente combinável com todas as
+estrelas. Como há uma única linha de renda por setor, nas Consultas 1 a 4 ela entra como atributo
+do setor sem multiplicar linhas.
+
+\textbf{Mudanças não realizadas:} não foram criados índice único com pesos arbitrários, tabela
+``bugiganga'', dimensão degenerada nem fato sem medidas. \emph{Justificativa:} nenhum dos
+processos demonstrou necessidade desses recursos, e manter os critérios separados permite explicar
+por que cada setor foi selecionado. As dimensões específicas não foram conformadas entre
+processos, porque descrevem assuntos distintos.
+
+% =========================================================
+\section{Processo de ETL}
+% =========================================================
+
+O ETL carrega o data warehouse em PostgreSQL. A extração e a filtragem usam Python
+(módulos \texttt{csv} e \texttt{psycopg}); a transformação e a carga são feitas em SQL, dentro
+do próprio SGBD. As etapas são:
+
+\begin{enumerate}
+\item \textbf{Extração.} O script \texttt{etl/baixar.sh} (Bash e \texttt{curl}) obtém do FTP do IBGE
+os arquivos Básico, Demografia, Entorno, Renda, os dicionários e a malha de setores (GeoPackage), e
+registra URL, data de obtenção e hash SHA-256. O \texttt{etl/carregar.py} lê os CSVs nacionais
+(Latin-1, separador \texttt{;}), filtra São Carlos (código 3548906) e carrega o schema
+\texttt{stg} via \texttt{COPY}, com todos os valores como texto e os códigos preservados.
+\item \textbf{Transformação} (\texttt{03\_povoamento.sql}). (i) A função \texttt{ibge\_num}
+converte \texttt{X}, \texttt{.} e vazio em nulo e a vírgula decimal em ponto;
+(ii) \emph{unpivot} com \texttt{CROSS JOIN LATERAL}: V01009--V01030 (sexo e faixa etária) para
+\campo{F_Populacao}, V0007--V0009 para \campo{F_Domicilios} e os trios SIM/NÃO/ND do entorno para
+\campo{F_Entorno}, com universo = SIM + NÃO; \campo{F_Renda} mantém uma linha por setor, com
+\campo{dado_suprimido}; (iii) construção das dimensões e resolução das chaves artificiais.
+\item \textbf{Carga.} Dimensões primeiro, fatos depois. A carga é idempotente
+(\texttt{TRUNCATE \ldots{} RESTART IDENTITY} e recarga): revisões de arquivos da mesma edição
+atualizam os dados sem criar falsa série histórica.
+\item \textbf{Validação} (\texttt{04\_validacao.sql}). Conferência de somatórios demográficos e
+domiciliares, não negatividade, consistência dos indicadores e cobertura por fonte.
+\end{enumerate}
+
+\textbf{Desvios em relação ao plano.} Em vez de carregar os arquivos em memória (por exemplo,
+com Pandas), a extração lê em fluxo (\texttt{csv}) e usa \texttt{COPY}, porque os arquivos são
+nacionais e só 476 setores interessam; as conversões ficaram em SQL, auditáveis no SGBD. Foram acrescentados a área de
+\emph{staging} em schema próprio, a camada auxiliar de centroides dos setores
+(\texttt{etl/centroides.py}, com GeoPandas) e um papel somente-leitura para o Grafana.
+\textbf{Problemas de qualidade:} 108 setores têm células demográficas suprimidas (a soma das
+células, 254.125 pessoas, fica 732 abaixo do total V0001); essas células não viram zero, e a
+Consulta 6 exclui esses setores. A renda tem 6 setores com sigilo e 11 setores sem registro; o
+entorno cobre 420 setores (os demais não têm observação SIM/NÃO e não entram); 17 setores ficam
+sem dados demográficos (11 ausentes do arquivo e 6 com todas as células suprimidas). Os universos distintos não são forçados a coincidir: os 96.611 responsáveis
+(V06001) diferem dos 96.794 domicílios ocupados (V0007).
+\textbf{Volumes carregados:} \campo{D_Territorio} com 476 setores; \campo{F_Populacao} com
+9.748 linhas; \campo{F_Entorno} com 2.100; \campo{F_Domicilios} com 1.428; \campo{F_Renda} com 465.
+
+% =========================================================
+\section{Pipeline de implementação}
+% =========================================================
+
+A arquitetura segue o modelo C4 e está na Figura~\ref{fig:c4} (Apêndice). A figura reúne o
+nível de contexto (gestor municipal e fontes do IBGE, externos ao sistema) e o nível de
+contêineres (extração, área de \emph{staging}, ETL, data warehouse, consultas OLAP e
+visualização). O fluxo de dados é: arquivos do IBGE $\rightarrow$ extração $\rightarrow$
+\emph{staging} $\rightarrow$ transformação $\rightarrow$ carga das dimensões e fatos
+$\rightarrow$ consultas OLAP $\rightarrow$ visualizações para o gestor. As tecnologias
+utilizadas são: extração com Bash/\texttt{curl} e Python (\texttt{csv}, \texttt{psycopg});
+\emph{staging}, transformação e carga em SQL; data warehouse em PostgreSQL~18; consultas OLAP
+em SQL (\texttt{GROUP BY ROLLUP}, \texttt{GROUPING SETS}, \texttt{FILTER} e \texttt{crosstab}
+da extensão \texttt{tablefunc}); visualização com Python (Matplotlib e GeoPandas) para as
+figuras e um dashboard Grafana~13 para o gestor, com filtros de distrito e de limite de renda.
+
+% =========================================================
+\section{Consultas implementadas e visualizações}
+% =========================================================
+
+Todas as consultas usam o Censo 2022 e tratam ausências como nulos, nunca como zero. Setores
+com sigilo de renda nunca contam como baixa renda. Em relação ao TP1, as Consultas 1, 3 e 4
+passaram a operar por distrito, e todas passaram a cruzar o território com a renda do setor: a
+Consulta 2 trocou o recorte por sexo pelo de renda; a Consulta 4 deixou de pivotar indicadores
+já universalizados (pavimentação, iluminação e existência de calçada, $\geq$98\%); a Consulta 5
+trocou quintis, que sempre marcam 40\% dos setores, por faixas absolutas de salário mínimo; e a
+Consulta 6 passou a selecionar setores por envelhecimento e baixa renda. Cada consulta é
+apresentada a seguir junto da sua visualização. Os diagramas que não são resultados de consulta
+(esquemas estrela, constelação e pipeline) permanecem no Apêndice.
+
+\subsection{Consulta 1: roll-up territorial}
+\textbf{Motivação:} localizar os idosos que vivem em setores de baixa renda e o peso de cada
+distrito, para decidir onde reforçar CRAS, centro-dia e busca ativa.
+\textbf{Operação:} \emph{roll-up} na hierarquia Setor $\preceq$ Distrito $\preceq$ Município
+(\texttt{GROUP BY ROLLUP}), somando idosos e idosos em setores de baixa renda e recalculando as
+proporções pela razão dos somatórios. \textbf{Justificativa:} sobe-se de nível na dimensão
+Território, com agregação por soma. \textbf{Resultado} (Figura~\ref{fig:q1}): 9.509 idosos
+(20,6\%) vivem em setores de baixa renda. Bela Vista concentra 53\% deles (5.028); a sede tem 34\%,
+embora só 12\% dos seus idosos estejam nessa condição.
+\figconsulta{q1}{Consulta 1: idosos por distrito, em setores de baixa renda e nos demais (roll-up).}{0.62}
+
+\subsection{Consulta 2: drill-down demográfico}
+\textbf{Motivação:} dimensionar quantos idosos de 70 anos ou mais (maior dependência de cuidado)
+vivem em setores de baixa renda, para planejar centro-dia, acompanhamento domiciliar e vagas em ILPI.
+\textbf{Operação:} \emph{drill-down} do total de idosos do município para 60--69 e 70+ e, depois,
+para faixa $\times$ renda do setor, repetido por distrito (\texttt{GROUPING SETS}).
+\textbf{Justificativa:} desce-se na hierarquia da Faixa Etária (Grupo prioritário $\rightarrow$
+Faixa) e acrescenta-se o recorte de renda, com mais detalhe a cada passo.
+\textbf{Resultado} (Figura~\ref{fig:q2}): 3.749 idosos de 70+ vivem em setores de baixa renda
+(18\% dos 70+), 1.896 deles em Bela Vista.
+\figconsulta{q2}{Consulta 2: idosos por faixa etária e renda do setor, por distrito (drill-down).}{0.62}
+
+\subsection{Consulta 3: slice and dice da calçada}
+\textbf{Motivação:} verificar se, em cada distrito, os setores de baixa renda têm calçada pior, o
+que indica adequação por obra pública, e não por cobrança ao morador.
+\textbf{Operação:} \emph{slice} no Censo 2022 e no tema Circulação; \emph{dice} nos setores
+urbanos com renda divulgada e nos indicadores obstáculo e rampa, comparando setores de baixa renda
+e demais. \textbf{Justificativa:} o slice fixa um valor de dimensão; o dice restringe várias
+dimensões sem alterar a granularidade. \textbf{Resultado} (Figura~\ref{fig:q3}): na sede, os
+setores de baixa renda têm cerca de metade da calçada livre (22\% contra 48\%) e da rampa (16\%
+contra 35\%). Em Bela Vista e Vila Nery, a rampa é mais frequente na baixa renda; logo, a renda
+sozinha não define a pauta de vistoria.
+\figconsulta{q3}{Consulta 3: calçada sem obstáculo e rampa nos setores urbanos, baixa renda $\times$ demais (slice and dice).}{0.66}
+
+\subsection{Consulta 4: pivot de idosos por faixa de renda}
+\textbf{Motivação:} dimensionar a oferta socioassistencial de cada distrito conforme a faixa de
+renda dos seus idosos. \textbf{Operação:} \emph{pivot} com distritos nas linhas e faixas de renda
+do setor (até 1,5; 1,5 a 2; 2 a 3; 3 a 5; mais de 5 SM) nas colunas, e sua rotação com
+\texttt{crosstab} (Tabela~\ref{tab:q4b}). \textbf{Justificativa:} apenas muda a orientação das
+dimensões, preservando filtros e medida. \textbf{Resultado} (Figura~\ref{fig:q4}): Bela Vista tem
+86\% dos idosos da faixa até 1,5 SM. A maior massa de idosos (20.131) está logo acima do corte,
+entre 2 e 3 SM, o que mostra a sensibilidade do critério; por isso o dashboard permite variá-lo.
+\figconsulta{q4}{Consulta 4: idosos por distrito $\times$ faixa de renda do setor (pivot).}{0.62}
+
+\subsection{Consulta 5: drill-across entre renda, população e entorno}
+\textbf{Motivação:} verificar se renda e envelhecimento andam juntos e se a renda, sozinha, basta
+para priorizar. \textbf{Operação:} \emph{drill-across} entre \campo{F_Renda},
+\campo{F_Populacao} e \campo{F_Entorno}, seguido de \emph{roll-up} por faixa de salário mínimo.
+\textbf{Justificativa:} combina fatos distintos pelas dimensões conformadas Território e Censo,
+agregando cada fato ao grão setor--edição antes da junção. \textbf{Resultado}
+(Figura~\ref{fig:q5}): as faixas mais pobres são mais jovens (9,2\% de idosos até 1,5 SM e
+14,4\% entre 1,5 e 2 SM, contra 19 a 21\% acima de 2 SM), e calçada livre e rampa melhoram acima
+de 3 SM. Por isso a Consulta 6 cruza renda com envelhecimento.
+\figconsulta{q5}{Consulta 5: idosos e condição da calçada por faixa de renda do setor (drill-across).}{0.72}
+
+\subsection{Consulta 6: lista de prioridade}
+\textbf{Motivação:} produzir uma lista objetiva de setores para busca ativa (CRAS e UBS) e
+vistoria de calçadas, exibida em mapa para compor roteiros contíguos.
+\textbf{Operação:} \emph{drill-across} com \emph{dice}: seleciona setores com proporção de idosos
+acima da mediana municipal e baixa renda. Rampa e calçada sem obstáculo entram como informação
+para a vistoria; setores com células suprimidas são excluídos. \textbf{Justificativa:} integra
+três estrelas no grão setor--edição e restringe dois critérios ao mesmo tempo. A mediana é um
+critério exploratório, não um padrão técnico. \textbf{Resultado} (Figuras~\ref{fig:q6_dispersao}
+e~\ref{fig:q6_mapa}): 24 setores, com 2.871 idosos, reúnem 30\% dos idosos de baixa renda em
+6,8\% dos 351 setores analisados; 18 deles têm rampa para menos de 20\% dos moradores.
+\figconsulta{q6_dispersao}{Consulta 6: setores por proporção de idosos e renda; em laranja, os prioritários (drill-across).}{0.58}
+
+% =========================================================
+\section{Documentos do trabalho}
+% =========================================================
+
+Os documentos solicitados na definição do Trabalho Prático 2 (scripts de ETL e DDL, consultas
+SQL, código das visualizações, dados auxiliares e demais artefatos) estão disponíveis no
+repositório do grupo:
+\begin{center}
+\url{https://github.com/fernandovtorres/olap}
+\end{center}
+Os artefatos ficam na raiz do repositório (ETL em \texttt{etl/}, DDL e consultas em
+\texttt{sql/}, visualizações em \texttt{viz/} e \texttt{grafana/}, resultados em
+\texttt{resultados/}). Uma cópia em \texttt{.zip} também acompanha o relatório.
+
+% =========================================================
+\section{Fontes}
+% =========================================================
+
+\begin{itemize}
+\item IBGE. \emph{Censo Demográfico 2022}. Agregados por setores censitários (arquivos Básico,
+Demografia, Entorno e Rendimento do Responsável), dicionários de dados e malha de setores
+(GeoPackage). \url{https://ftp.ibge.gov.br/Censos/Censo_Demografico_2022/}
+\item Brasil. \emph{Lei nº 10.741, de 1º de outubro de 2003} (Estatuto da Pessoa Idosa).
+\url{https://www.planalto.gov.br/ccivil_03/leis/2003/l10.741.htm}
+\item Brasil. \emph{Lei nº 8.742, de 7 de dezembro de 1993} (Lei Orgânica da Assistência
+Social). \url{https://www.planalto.gov.br/ccivil_03/leis/l8742.htm}
+\item Brasil. \emph{Lei nº 13.146, de 6 de julho de 2015} (Lei Brasileira de Inclusão da Pessoa
+com Deficiência). \url{https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13146.htm}
+\end{itemize}
+
+\newpage
+% =========================================================
+\appendix
+\section{Apêndice}
+% =========================================================
+
+\subsection{Esquemas estrela}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\tabeladiagrama{p}{0,0}{F\_Populacao}{}{tabelaFato}{\atributo{sk_territorio} (PK, FK)\\\atributo{sk_censo} (PK, FK)\\\atributo{sk_faixa} (PK, FK)\\\atributo{sk_sexo} (PK, FK)\\\textcolor{blue}{\atributo{qtd_pessoas}}}
+\tabeladiagrama{t}{-4.9,3}{D\_Territorio}{}{tabela}{\atributo{sk_territorio} (PK)\\\atributo{cd_setor}\\\atributo{situacao_setor}\\\atributo{area_km2}\\\atributo{nm_fcu}\\\atributo{cd_distrito}\\\atributo{nm_distrito}\\\atributo{cd_municipio}\\\atributo{nm_municipio}\\\atributo{cd_uf}\\\atributo{sigla_uf}}
+\tabeladiagrama{fa}{4.9,3}{D\_FaixaEtaria}{}{tabela}{\atributo{sk_faixa} (PK)\\\atributo{rotulo}\\\atributo{idade_min}\\\atributo{idade_max}\\\atributo{grupo_prioritario}\\\atributo{ordem}}
+\tabeladiagrama{c}{-4.9,-2.7}{D\_Censo}{}{tabela}{\atributo{sk_censo} (PK)\\\atributo{ano_referencia}\\\atributo{edicao}\\\atributo{versao_territorial}}
+\tabeladiagrama{sx}{4.9,-2.7}{D\_Sexo}{}{tabela}{\atributo{sk_sexo} (PK)\\\atributo{codigo_sexo}\\\atributo{descricao}}
+\draw (p)--(t);
+\draw (p)--(fa);
+\draw (p)--(c);
+\draw (p)--(sx);
+\end{tikzpicture}
+\caption{Esquema estrela da composição demográfica (\campo{F_Populacao}).}\label{fig:estrela-pop}
+\end{figure}
+\clearpage
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\tabeladiagrama{e}{0,0}{F\_Entorno}{}{tabelaFato}{\atributo{sk_territorio} (PK, FK)\\\atributo{sk_censo} (PK, FK)\\\atributo{sk_indicador} (PK, FK)\\\textcolor{blue}{\atributo{qtd_condicao}}\\\textcolor{blue}{\atributo{qtd_universo}}\\\textcolor{blue}{\atributo{qtd_nao_declarado}}}
+\tabeladiagrama{t}{-4.9,2.9}{D\_Territorio}{}{tabela}{\atributo{sk_territorio} (PK)\\\atributo{cd_setor}\\\atributo{situacao_setor}\\\atributo{area_km2}\\\atributo{nm_fcu}\\\atributo{cd_distrito}\\\atributo{nm_distrito}\\\atributo{cd_municipio}\\\atributo{nm_municipio}\\\atributo{cd_uf}\\\atributo{sigla_uf}}
+\tabeladiagrama{in}{4.9,2.9}{D\_Indicador}{}{tabela}{\atributo{sk_indicador} (PK)\\\atributo{codigo_origem}\\\atributo{nome}\\\atributo{tema}\\\atributo{unidade}\\\atributo{definicao_universo}\\\atributo{sentido}}
+\tabeladiagrama{c}{-4.9,-2.5}{D\_Censo}{}{tabela}{\atributo{sk_censo} (PK)\\\atributo{ano_referencia}\\\atributo{edicao}\\\atributo{versao_territorial}}
+\draw (e)--(t);
+\draw (e)--(in);
+\draw (e)--(c);
+\end{tikzpicture}
+\caption{Esquema estrela das condições urbanísticas (\campo{F_Entorno}).}\label{fig:estrela-entorno}
+\end{figure}
+\clearpage
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\tabeladiagrama{d}{0,0}{F\_Domicilios}{}{tabelaFato}{\atributo{sk_territorio} (PK, FK)\\\atributo{sk_censo} (PK, FK)\\\atributo{sk_categoria} (PK, FK)\\\textcolor{blue}{\atributo{qtd_domicilios}}}
+\tabeladiagrama{t}{-4.9,2.8}{D\_Territorio}{}{tabela}{\atributo{sk_territorio} (PK)\\\atributo{cd_setor}\\\atributo{situacao_setor}\\\atributo{area_km2}\\\atributo{nm_fcu}\\\atributo{cd_distrito}\\\atributo{nm_distrito}\\\atributo{cd_municipio}\\\atributo{nm_municipio}\\\atributo{cd_uf}\\\atributo{sigla_uf}}
+\tabeladiagrama{ca}{4.9,2.8}{D\_CategoriaDomiciliar}{}{tabela}{\atributo{sk_categoria} (PK)\\\atributo{codigo_origem}\\\atributo{descricao}}
+\tabeladiagrama{c}{-4.9,-2.5}{D\_Censo}{}{tabela}{\atributo{sk_censo} (PK)\\\atributo{ano_referencia}\\\atributo{edicao}\\\atributo{versao_territorial}}
+\draw (d)--(t);
+\draw (d)--(ca);
+\draw (d)--(c);
+\end{tikzpicture}
+\caption{Esquema estrela da ocupação domiciliar (\campo{F_Domicilios}).}\label{fig:estrela-dom}
+\end{figure}
+\clearpage
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\tabeladiagrama{r}{0,0}{F\_Renda}{}{tabelaFato}{\atributo{sk_territorio} (PK, FK)\\\atributo{sk_censo} (PK, FK)\\\textcolor{blue}{\atributo{qtd_responsaveis}}\\\textcolor{blue}{\atributo{qtd_moradores}}\\\textcolor{blue}{\atributo{rend_medio}}\\\textcolor{blue}{\atributo{rend_mediano}}\\\atributo{dado_suprimido}}
+\tabeladiagrama{t}{-4.9,2.6}{D\_Territorio}{}{tabela}{\atributo{sk_territorio} (PK)\\\atributo{cd_setor}\\\atributo{situacao_setor}\\\atributo{area_km2}\\\atributo{nm_fcu}\\\atributo{cd_distrito}\\\atributo{nm_distrito}\\\atributo{cd_municipio}\\\atributo{nm_municipio}\\\atributo{cd_uf}\\\atributo{sigla_uf}}
+\tabeladiagrama{c}{4.9,0}{D\_Censo}{}{tabela}{\atributo{sk_censo} (PK)\\\atributo{ano_referencia}\\\atributo{edicao}\\\atributo{versao_territorial}}
+\draw (r)--(t);
+\draw (r)--(c);
+\end{tikzpicture}
+\caption{Esquema estrela do rendimento do responsável (\campo{F_Renda}).}\label{fig:estrela-renda}
+\end{figure}
+\clearpage
+
+\subsection{Constelação de fatos}
+\begin{figure}[H]\centering
+\resizebox{!}{0.78\textheight}{\begin{tikzpicture}[tabela/.append style={font=\footnotesize,text width=3.4cm},tabelaFato/.append style={font=\footnotesize,text width=4.1cm}]
+\tabeladiagrama{p}{0,6.2}{F\_Populacao}{}{tabelaFato}{\atributo{sk_territorio} (PK, FK)\\\atributo{sk_censo} (PK, FK)\\\atributo{sk_faixa} (PK, FK)\\\atributo{sk_sexo} (PK, FK)\\\textcolor{blue}{\atributo{qtd_pessoas}}}
+\tabeladiagrama{e}{0,1.6}{F\_Entorno}{}{tabelaFato}{\atributo{sk_territorio} (PK, FK)\\\atributo{sk_censo} (PK, FK)\\\atributo{sk_indicador} (PK, FK)\\\textcolor{blue}{\atributo{qtd_condicao}}\\\textcolor{blue}{\atributo{qtd_universo}}\\\textcolor{blue}{\atributo{qtd_nao_declarado}}}
+\tabeladiagrama{d}{0,-3.4}{F\_Domicilios}{}{tabelaFato}{\atributo{sk_territorio} (PK, FK)\\\atributo{sk_censo} (PK, FK)\\\atributo{sk_categoria} (PK, FK)\\\textcolor{blue}{\atributo{qtd_domicilios}}}
+\tabeladiagrama{r}{0,-9.6}{F\_Renda}{}{tabelaFato}{\atributo{sk_territorio} (PK, FK)\\\atributo{sk_censo} (PK, FK)\\\textcolor{blue}{\atributo{qtd_responsaveis}}\\\textcolor{blue}{\atributo{qtd_moradores}}\\\textcolor{blue}{\atributo{rend_medio}}\\\textcolor{blue}{\atributo{rend_mediano}}\\\atributo{dado_suprimido}}
+\tabeladiagrama{fa}{-5.3,7.0}{D\_FaixaEtaria}{}{tabela}{\atributo{sk_faixa} (PK)\\\atributo{rotulo}\\\atributo{idade_min}\\\atributo{idade_max}\\\atributo{grupo_prioritario}\\\atributo{ordem}}
+\tabeladiagrama{sx}{-5.3,3.4}{D\_Sexo}{}{tabela}{\atributo{sk_sexo} (PK)\\\atributo{codigo_sexo}\\\atributo{descricao}}
+\tabeladiagrama{in}{-5.3,-0.6}{D\_Indicador}{}{tabela}{\atributo{sk_indicador} (PK)\\\atributo{codigo_origem}\\\atributo{nome}\\\atributo{tema}\\\atributo{unidade}\\\atributo{definicao_universo}\\\atributo{sentido}}
+\tabeladiagrama{ca}{-5.3,-4.6}{D\_CategoriaDomiciliar}{}{tabela}{\atributo{sk_categoria} (PK)\\\atributo{codigo_origem}\\\atributo{descricao}}
+\tabeladiagrama{t}{5.3,3.0}{D\_Territorio}{}{tabela}{\atributo{sk_territorio} (PK)\\\atributo{cd_setor}\\\atributo{situacao_setor}\\\atributo{area_km2}\\\atributo{nm_fcu}\\\atributo{cd_distrito}\\\atributo{nm_distrito}\\\atributo{cd_municipio}\\\atributo{nm_municipio}\\\atributo{cd_uf}\\\atributo{sigla_uf}}
+\tabeladiagrama{c}{5.3,-6.2}{D\_Censo}{}{tabela}{\atributo{sk_censo} (PK)\\\atributo{ano_referencia}\\\atributo{edicao}\\\atributo{versao_territorial}}
+
+\draw (fa.east)--(p.west);
+\draw (sx.east)--(p.south west);
+\draw (in.east)--(e.west);
+\draw (ca.east)--(d.west);
+\foreach \f in {p,e,d,r} { \draw (\f.east)--(t.west); \draw (\f.east)--(c.west); }
+\end{tikzpicture}}
+\caption{Constelação de fatos com dimensões conformadas Território e Censo.}\label{fig:constelacao}
+\end{figure}
+\clearpage
+
+\subsection{Pipeline de implementação (modelo C4)}
+
+\begin{figure}[H]\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+ node distance=0.9cm and 0.9cm,
+ pessoa/.style={draw,rounded corners,fill=blue!15,align=center,font=\small,minimum width=2.6cm,minimum height=1.1cm},
+ ext/.style={draw,fill=gray!25,align=center,font=\small,minimum width=2.9cm,minimum height=1.3cm},
+ cont/.style={draw,fill=blue!8,align=center,font=\small,minimum width=3.0cm,minimum height=1.6cm},
+ bd/.style={draw,cylinder,shape border rotate=90,aspect=0.25,fill=blue!8,align=center,font=\small,minimum width=3.0cm,minimum height=1.6cm},
+ seta/.style={-{Stealth},thick}]
+\node[ext] (ibge) {Fontes IBGE\\{\scriptsize Agregados, Entorno,}\\{\scriptsize Renda, Malha (CSV/GPKG)}};
+\node[cont,right=of ibge] (ext) {Extração\\{\scriptsize Bash/curl, Python}};
+\node[cont,right=of ext] (stg) {Staging\\{\scriptsize PostgreSQL (schema stg),}\\{\scriptsize COPY via psycopg}};
+\node[cont,right=of stg] (etl) {Transformação\\e carga (ETL)\\{\scriptsize SQL}};
+\node[bd,below=1.4cm of etl] (dw) {Data warehouse\\{\scriptsize PostgreSQL 18}};
+\node[cont,left=of dw] (olap) {Consultas OLAP\\{\scriptsize SQL (ROLLUP,}\\{\scriptsize GROUPING SETS, crosstab)}};
+\node[cont,left=of olap] (viz) {Visualização\\{\scriptsize Grafana 13; Python}\\{\scriptsize (Matplotlib, GeoPandas)}};
+\node[pessoa,left=of viz] (gestor) {Gestor municipal\\(Prefeitura)};
+\draw[seta] (ibge)--(ext);
+\draw[seta] (ext)--(stg);
+\draw[seta] (stg)--(etl);
+\draw[seta] (etl)--(dw);
+\draw[seta] (dw)--(olap);
+\draw[seta] (olap)--(viz);
+\draw[seta] (viz)--(gestor);
+\node[font=\small\bfseries,above=0.4cm of stg] {Sistema: data warehouse de envelhecimento e baixa renda (contêineres)};
+\end{tikzpicture}}
+\caption{Pipeline de implementação (C4): contexto (gestor e fontes do IBGE, externos) e contêineres do sistema, com fluxo de dados e tecnologias.}\label{fig:c4}
+\end{figure}
+
+\subsection{Visualizações das consultas}\label{sec:viz}
+
+As visualizações das Consultas 1 a 6 estão no corpo do relatório, junto de cada consulta
+(Figuras~\ref{fig:q1} a~\ref{fig:q6_dispersao}). Esta seção reúne a visão geográfica da
+Consulta 6 e a rotação do pivot da Consulta 4.
+
+A Figura~\ref{fig:q6_mapa} mostra a Consulta 6 em visão geográfica, e a Tabela~\ref{tab:q4b},
+a rotação do pivot da Consulta 4 (faixas de renda nas linhas, distritos nas colunas), obtida com
+\texttt{crosstab}. As mesmas consultas alimentam o dashboard Grafana do gestor. Nele, os filtros
+de distrito e de limite de baixa renda (1, 1,5, 2 ou 3 SM) recalculam os indicadores, as
+Consultas 1 a 3 e a lista de prioridade, e o mapa usa os centroides dos setores.
+
+\figconsulta{q6_mapa}{Consulta 6: área urbana colorida pela proporção de idosos; contorno laranja nos setores prioritários.}{0.6}
+
+\begin{table}[H]\centering\small
+\caption{Consulta 4 rotacionada (\texttt{crosstab}): idosos por faixa de renda do setor $\times$ distrito.}\label{tab:q4b}
+\begin{tabular}{lrrrrr}
+\toprule
+Faixa de renda & Água Vermelha & Bela Vista & Santa Eudóxia & São Carlos & Vila Nery\\
+\midrule
+até 1,5 SM   &  36 & 1.137 &  -- &     62 &    92\\
+1,5 a 2 SM   & 167 & 3.891 & 429 &  3.145 &   550\\
+2 a 3 SM     & 383 & 6.198 &  59 & 10.524 & 2.967\\
+3 a 5 SM     &  62 &   366 &  -- &  9.412 &   827\\
+mais de 5 SM & 464 &   726 &  -- &  4.401 &   308\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\end{document}
